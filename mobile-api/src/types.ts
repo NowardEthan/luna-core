@@ -246,6 +246,8 @@ export const TituloConversaRequestSchema = z.object({
     )
     .min(1)
     .max(10),
+  /** Título atual: a Luna mantém se ainda servir, ou troca se o assunto mudou. */
+  tituloAtual: z.string().max(120).optional(),
 });
 
 export type TituloConversaRequest = z.infer<typeof TituloConversaRequestSchema>;

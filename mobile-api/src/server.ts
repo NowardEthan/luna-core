@@ -614,7 +614,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
       if (denyIfRateLimited(req, res, { uid: auth?.uid, bucket: "titulo" })) return;
       const body = await readJson(req);
       const parsed = TituloConversaRequestSchema.parse(body);
-      const title = await gerarTituloConversa(parsed.mensagens);
+      const title = await gerarTituloConversa(parsed.mensagens, parsed.tituloAtual);
       return sendJson(res, 200, { ok: true, title } satisfies TituloConversaResponse);
     } catch (err) {
       const message = friendlyErrorMessage(err);
