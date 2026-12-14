@@ -24,6 +24,13 @@ import { resolveLunaCorePath } from "./resolveCorePath.js";
 import { truncateMobileChatMessage } from "./truncateForGroq.js";
 import { sanitizarInterlocutorPipeline } from "../../dist/interlocutor/validadorInterlocutor.js";
 
+/**
+ * Modelo do caminho rápido: Claude Haiku via OpenRouter — rápido pra 1ª palavra e com voz
+ * boa em pt-BR. `LUNA_RAPIDO_MODELO` troca sem deploy (slug do OpenRouter). O provider
+ * pessoal (BYOK) continua usando o modelo dele.
+ */
+export const MODELO_RAPIDO_PADRAO = "anthropic/claude-haiku-5.5";
+
 /** Liga/desliga o caminho rápido no servidor inteiro (`LUNA_CHAT_RAPIDO=0` desliga). */
 export function isChatRapidoHabilitado(): boolean {
   const raw = process.env.LUNA_CHAT_RAPIDO?.trim().toLowerCase();
@@ -82,9 +89,9 @@ function configDoTurno(entrada: EntradaChatRapido) {
   return {
     apiKey: config.apiKey,
     baseUrl: config.baseUrl,
-    // O plano já escolheu o modelo (free = leve, pago = Pro); `LUNA_RAPIDO_MODELO` sobrepõe.
-    modelo: process.env.LUNA_RAPIDO_MODELO?.trim() || config.modeloMaior,
-    temperatura: config.temperaturaMaior,
+    modelo: process.env.LUNA_RAPIDO_MODELO?.trim() || MODELO_RAPIDO_PADRAO,
+    // Claude aceita temperatura até 1; o default do OpenRouter da Luna já é 1.
+    temperatura: Math.min(config.temperaturaMaior, 1),
   };
 }
 
