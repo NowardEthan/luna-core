@@ -96,6 +96,11 @@ export const ChatRequestSchema = z.object({
   /** Modo "Mãos à obra" (opt-in): força o caminho agêntico em todo turno. Só o OrbitLab liga. */
   modoAgentico: z.boolean().optional(),
   /**
+   * Chat rápido (opt-in do app): turno de conversa vai com UMA chamada ao modelo, sem o
+   * pipeline. O servidor ainda decide — pedido com ferramenta/anexo cai no caminho completo.
+   */
+  modoRapido: z.boolean().optional(),
+  /**
    * Conversa dedicada do módulo Finanças (OrbitLab). Injeta briefing + pré-carga
    * pra Luna saber que está ali falando de grana — não só quando a mensagem cita real.
    */
@@ -352,6 +357,8 @@ export type HealthResponse = {
     videoFrameFallback: boolean;
     /** BYOK do criador: base URL + API key pessoal para Claude/OpenAI-compatible. */
     personalClaudeByok: boolean;
+    /** `/v1/chat/stream` aceita `modoRapido` (uma chamada ao modelo no turno de conversa). */
+    chatRapido: boolean;
     /** Converte pseudo-tool textual de imagem em chamada real, sem vazar no chat. */
     pseudoToolImagemExecutada: boolean;
     /** Pedido/confirmacao de imagem abre tools reais e SSE barra pseudo-tool textual. */

@@ -104,6 +104,8 @@ import {
 } from "./types.js";
 import { mapearErroParaEventoSse } from "../../dist/ux/mapearErroUsuario.js";
 import { ehCriadorVerificado } from "./criadorVerificado.js";
+import { decidirRotaChat, executarChatRapidoStream } from "./chatRapido.js";
+import { conversaTemDocumentos } from "./firestoreDocumentos.js";
 
 /**
  * Carrega o .env da luna-core no arranque, para que LUNA_API_KEY (chat + STT)
@@ -771,6 +773,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
         /** Se o vídeo inteiro falhar, a Luna analisa o frame JPEG enviado pelo app. */
         videoFrameFallback: true,
         personalClaudeByok: true,
+        chatRapido: true,
         pseudoToolImagemExecutada: true,
         pseudoToolImagemGateStream: true,
         imagemSemReasoningToolCall: true,
@@ -1035,68 +1038,108 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
         parsed.imagemBaseEdicao ||
         parsed.attachments?.find((a) => a.mimeType?.startsWith("image/") && a.url)?.url;
 
-      let result: ChatMobileResult;
-      try {
-        result = await executarChatMobileStream(
-          parsed.message,
-          streamCallbacks,
-          sessionId,
-          parsed.attachments,
-          streamSelection,
-          parsed.userDisplayName,
-          auth?.uid ?? null,
-          planId,
-          parsed.timeZone,
-          parsed.reasoningEnabled,
-          parsed.reasoningEffort,
-          parsed.documents,
-          parsed.pesquisaProfunda,
-          parsed.local,
-          parsed.modoTecnico,
-          parsed.documentosAtivo,
-          parsed.modoAgentico,
-          parsed.moduloFinancas,
-          parsed.reenvio,
-          personalProvider,
-          imagemBaseEdicaoEfetiva,
-        );
-      } catch (err) {
-        if (!personalProvider) throw err;
-        const fallback = resolverFallbackPadrao(parsed, planId, streamQuotaMode);
-        if (!fallback) throw err;
-        console.warn(
-          `[server] provider pessoal stream falhou; usando fallback ${fallback.providerId}/${fallback.modelKey}: ${
-            err instanceof Error ? err.message : String(err)
-          }`,
-        );
-        sendSseEvent(res, "status", {
-          phase: "writing",
-          label: "Provider pessoal falhou; usando Orbit padrao...",
-        });
-        streamSelection = fallback;
-        result = await executarChatMobileStream(
-          parsed.message,
-          streamCallbacks,
-          sessionId,
-          parsed.attachments,
-          fallback,
-          parsed.userDisplayName,
-          auth?.uid ?? null,
-          planId,
-          parsed.timeZone,
-          parsed.reasoningEnabled,
-          parsed.reasoningEffort,
-          parsed.documents,
-          parsed.pesquisaProfunda,
-          parsed.local,
-          parsed.modoTecnico,
-          parsed.documentosAtivo,
-          parsed.modoAgentico,
-          parsed.moduloFinancas,
-          parsed.reenvio,
-          undefined,
-          imagemBaseEdicaoEfetiva,
-        );
+      // Chat rápido: conversa simples vai com UMA chamada ao modelo (ver chatRapido.ts).
+      const rota = await decidirRotaChat(parsed, () =>
+        auth ? conversaTemDocumentos(auth.uid, sessionId) : Promise.resolve(false),
+      );
+      if (parsed.modoRapido) {
+        console.log(`[chat_rota] rapido=${rota.rapido ? "sim" : "nao"} motivo=${rota.motivo}`);
+      }
+
+      let result: ChatMobileResult | undefined;
+      if (rota.rapido) {
+        try {
+          result = await executarChatRapidoStream({
+            message: parsed.message,
+            displayMessage: parsed.displayMessage,
+            callbacks: streamCallbacks,
+            sessionId,
+            uid: auth?.uid ?? null,
+            planId,
+            selection: streamSelection,
+            userDisplayName: parsed.userDisplayName,
+            timeZone: parsed.timeZone,
+            local: parsed.local,
+            reasoningEnabled: parsed.reasoningEnabled,
+            reasoningEffort: parsed.reasoningEffort,
+            reenvio: parsed.reenvio,
+            personalProvider,
+          });
+        } catch (err) {
+          // Já saiu texto pro app? Não dá pra recomeçar sem duplicar — propaga o erro.
+          if (contentEnviado) throw err;
+          console.warn(
+            `[chat_rota] caminho rápido falhou; seguindo pelo completo: ${
+              err instanceof Error ? err.message : String(err)
+            }`,
+          );
+          contentBufferSeguro = "";
+        }
+      }
+
+      if (!result) {
+        try {
+          result = await executarChatMobileStream(
+            parsed.message,
+            streamCallbacks,
+            sessionId,
+            parsed.attachments,
+            streamSelection,
+            parsed.userDisplayName,
+            auth?.uid ?? null,
+            planId,
+            parsed.timeZone,
+            parsed.reasoningEnabled,
+            parsed.reasoningEffort,
+            parsed.documents,
+            parsed.pesquisaProfunda,
+            parsed.local,
+            parsed.modoTecnico,
+            parsed.documentosAtivo,
+            parsed.modoAgentico,
+            parsed.moduloFinancas,
+            parsed.reenvio,
+            personalProvider,
+            imagemBaseEdicaoEfetiva,
+          );
+        } catch (err) {
+          if (!personalProvider) throw err;
+          const fallback = resolverFallbackPadrao(parsed, planId, streamQuotaMode);
+          if (!fallback) throw err;
+          console.warn(
+            `[server] provider pessoal stream falhou; usando fallback ${fallback.providerId}/${fallback.modelKey}: ${
+              err instanceof Error ? err.message : String(err)
+            }`,
+          );
+          sendSseEvent(res, "status", {
+            phase: "writing",
+            label: "Provider pessoal falhou; usando Orbit padrao...",
+          });
+          streamSelection = fallback;
+          result = await executarChatMobileStream(
+            parsed.message,
+            streamCallbacks,
+            sessionId,
+            parsed.attachments,
+            fallback,
+            parsed.userDisplayName,
+            auth?.uid ?? null,
+            planId,
+            parsed.timeZone,
+            parsed.reasoningEnabled,
+            parsed.reasoningEffort,
+            parsed.documents,
+            parsed.pesquisaProfunda,
+            parsed.local,
+            parsed.modoTecnico,
+            parsed.documentosAtivo,
+            parsed.modoAgentico,
+            parsed.moduloFinancas,
+            parsed.reenvio,
+            undefined,
+            imagemBaseEdicaoEfetiva,
+          );
+        }
       }
 
       clearTimeout(streamTimeout);

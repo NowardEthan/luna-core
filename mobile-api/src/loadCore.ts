@@ -269,6 +269,34 @@ export type LunaCoreModule = {
     sessaoId: string,
     mensagens: Array<{ papel: "user" | "assistant"; conteudo: string; timestamp: string }>,
   ) => unknown;
+  /** Chat rápido (uma chamada ao modelo) — ver `src/rapido/chatRapido.ts`. */
+  avaliarRotaRapida: (
+    mensagem: string,
+    opcoes?: { conversaTemDocumentos?: boolean },
+  ) => { rapido: boolean; motivo: string | null };
+  montarMensagensRapido: (opcoes: {
+    mensagem: string;
+    historico?: Array<{ papel: "user" | "assistant"; conteudo: string }>;
+    interlocutor?: { uid: string; criador_verificado: boolean; display_name?: string };
+    detalheAmbiente?: string;
+    timeZone?: string;
+    local?: LocalClimaMobile;
+    memoriaOutrasConversas?: string[];
+    fatosSessao?: string[];
+    resumoAnterior?: string;
+  }) => Array<{ papel: "system" | "user" | "assistant"; conteudo: string }>;
+  completarStreamOpenAi: (
+    opcoes: { apiKey: string; baseUrl: string; maxTentativas?: number },
+    requisicao: {
+      modelo: string;
+      mensagens: Array<{ papel: "system" | "user" | "assistant"; conteudo: string }>;
+      temperatura: number;
+      raciocinioAtivo?: boolean;
+      raciocinioEffort?: "low" | "medium" | "high";
+      maxTokens?: number;
+    },
+    onChunk?: (chunk: { tipo: "content" | "reasoning"; delta: string }) => void,
+  ) => Promise<{ conteudo: string; raciocinio?: string; modelo: string; latencia_ms: number }>;
 };
 
 /**
@@ -318,7 +346,7 @@ function nomeInterlocutorMobile(userDisplayName?: string): string | undefined {
   return nome;
 }
 
-function montarDetalheAmbienteMobile(
+export function montarDetalheAmbienteMobile(
   userDisplayName?: string,
   criadorVerificado?: boolean,
 ): string | undefined {

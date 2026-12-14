@@ -50,3 +50,15 @@ export {
   type ResultadoReflexaoOrbit,
   type OpcoesBuscaContextoCross,
 } from "./integracao/orbitIntegracao.js";
+export {
+  avaliarRotaRapida,
+  montarMensagensRapido,
+  type MotivoCaminhoCompleto,
+  type OpcoesMensagensRapido,
+  type TurnoHistoricoRapido,
+} from "./rapido/chatRapido.js";
+export {
+  completarStreamOpenAi,
+  type ChunkStreamLlm,
+  type RespostaStreamCompletacao,
+} from "./providers/completarStream.js";
